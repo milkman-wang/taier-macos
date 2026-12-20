@@ -1,6 +1,7 @@
 // 三网测速 — macOS 界面。测速由内置的 taier（子模块 engine/taier.c，github.com/milkman-wang/taier）完成，这里读它 -j 输出的 JSON 事件来驱动界面。
 import AppKit
 import Charts
+import Network
 import SwiftUI
 
 // MARK: - 配色
@@ -173,6 +174,20 @@ final class Engine: ObservableObject {
 			}
 		default: break
 		}
+	}
+}
+
+/// 系统 VPN / 代理（虚拟网卡）是否在接管流量：这时测的是代理线路
+final class VPNWatcher: ObservableObject {
+	@Published var active = false
+	private let monitor = NWPathMonitor()
+
+	init() {
+		monitor.pathUpdateHandler = { [weak self] path in
+			let on = path.usesInterfaceType(.other) || path.availableInterfaces.first?.name.hasPrefix("utun") == true
+			DispatchQueue.main.async { self?.active = on }
+		}
+		monitor.start(queue: DispatchQueue(label: "vpn-watch"))
 	}
 }
 
@@ -468,6 +483,7 @@ struct Metric: View {
 
 struct ContentView: View {
 	@StateObject private var engine = Engine()
+	@StateObject private var vpn = VPNWatcher()
 	@State private var showSettings = false
 	@State private var chartSlots = 1 /* 本轮测速的采样容量，决定曲线横轴 */
 	@AppStorage("ops") var ops = "mine"
@@ -638,6 +654,11 @@ struct ContentView: View {
 						Text(ip).font(.system(size: 11)).foregroundStyle(Palette.dim)
 					}
 					Spacer()
+					if vpn.active {
+						Image(systemName: "lock.shield")
+							.foregroundStyle(Palette.dim)
+							.help("测速经过 VPN / 代理，下行和上行反映的是代理线路")
+					}
 					if !engine.notes.isEmpty {
 						Image(systemName: "info.circle")
 							.foregroundStyle(Palette.dim)

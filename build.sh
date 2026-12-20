@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")"
 B=build
 APP=$B/Taier.app
-VER=1.0.0
+VER=1.1.0
 [ -f engine/taier.c ] || git submodule update --init
 rm -rf "$APP" && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
